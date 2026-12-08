@@ -3,13 +3,32 @@
   "manifestVersion": 2,
   "id": "opencodex-usage",
   "name": "OpenCodex Usage",
-  "version": "0.3.0",
-  "description": "Remaining quota for Codex, Claude, and two Antigravity Gemini accounts via OpenCodex over SSH.",
+  "version": "0.4.0",
+  "description": "Remaining quota for Codex, Claude, and two Antigravity Gemini accounts from local or remote OpenCodex.",
   "execution": "trusted-worker",
   "engines": { "orca": ">=1.4.248" },
   "pluginApi": 1,
   "main": "worker.mjs",
+  "capabilities": [{ "kind": "settings:own" }],
   "contributes": {
+    "settings": [
+      {
+        "key": "source",
+        "title": "OpenCodex location",
+        "description": "Use This computer when OpenCodex and Orca Desktop run on the same machine.",
+        "type": "string",
+        "enum": ["ssh", "local"],
+        "enumLabels": ["Remote (SSH)", "This computer"],
+        "default": "ssh"
+      },
+      {
+        "key": "localOcxPath",
+        "title": "Local ocx executable",
+        "description": "This computer only. Enter an absolute path or one starting with ~/.",
+        "type": "string",
+        "default": "~/.bun/bin/ocx"
+      }
+    ],
     "statusBarItems": [
       {
         "id": "codex",

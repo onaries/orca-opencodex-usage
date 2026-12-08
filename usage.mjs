@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -117,6 +119,11 @@ function statusFor(provider, quota) {
   };
 }
 
+/** @param {ReadonlyMap<string, unknown>} rows @param {number} now @returns {StatusItem[]} */
+function renderRows(rows, now) {
+  return chips.map((provider) => statusFor(provider, readQuota(rows.get(provider.upstream), provider, now)));
+}
+
 /** @param {string} jsonl @param {number} [now] @returns {StatusItem[]} */
 export function statusesFromReport(jsonl, now = Date.now()) {
   /** @type {Map<string, unknown>} */
@@ -133,11 +140,11 @@ export function statusesFromReport(jsonl, now = Date.now()) {
       if (!(error instanceof SyntaxError)) throw error;
     }
   }
-  return chips.map((provider) => statusFor(provider, readQuota(rows.get(provider.upstream), provider, now)));
+  return renderRows(rows, now);
 }
 
 /** @param {AbortSignal} signal @returns {Promise<StatusItem[]>} */
-export async function readStatuses(signal) {
+export async function readSshStatuses(signal) {
   const { stdout } = await run(
     "/usr/bin/ssh",
     [
@@ -147,6 +154,55 @@ export async function readStatuses(signal) {
     { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024, signal },
   );
   return statusesFromReport(stdout);
+}
+
+/** @param {Record<string, unknown>} account */
+const accountId = (account) => typeof account["id"] === "string" ? account["id"] : "";
+
+/** @param {string} provider @param {string} executable @param {AbortSignal} signal */
+async function readLocalAccounts(provider, executable, signal) {
+  try {
+    const { stdout } = await run(executable, ["account", "list", provider, "--quota", "--json"], {
+      cwd: homedir(), encoding: "utf8", timeout: 8_000, maxBuffer: 1024 * 1024, signal,
+    });
+    /** @type {unknown} */
+    const report = JSON.parse(stdout);
+    if (!record(report) || !Array.isArray(report["accounts"])) return undefined;
+    /** @type {unknown[]} */
+    const accounts = report["accounts"];
+    const valid = accounts.filter(record);
+    const selected = provider === "google-antigravity"
+      ? valid.map((account) => ({ account, id: accountId(account) }))
+        .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, 2).map(({ account }) => account)
+      : valid.filter((account) => account["active"] === true);
+    return { accounts: selected.map((account) => ({
+      active: account["active"],
+      paused: account["paused"],
+      needsReauth: account["needsReauth"],
+      quotaUnavailable: account["quotaUnavailable"],
+      weeklyConflict: Array.isArray(account["weeklyQuotaConflicts"]) && account["weeklyQuotaConflicts"].length > 0,
+      quota: account["quota"],
+    })) };
+  } catch (error) {
+    if (signal.aborted || !(error instanceof Error)) throw error;
+    return undefined;
+  }
+}
+
+/** @param {string} path @param {AbortSignal} signal @returns {Promise<StatusItem[]>} */
+export async function readLocalStatuses(path, signal) {
+  const value = path.trim() || "~/.bun/bin/ocx";
+  const executable = value.startsWith("~/") ? join(homedir(), value.slice(2)) : value;
+  if (!isAbsolute(executable) || executable.includes("\0")) return statusesForFailure();
+
+  /** @type {Map<string, unknown>} */
+  const rows = new Map();
+  for (const { upstream } of providers) {
+    signal.throwIfAborted();
+    rows.set(upstream, await readLocalAccounts(upstream, executable, signal));
+  }
+  signal.throwIfAborted();
+  return renderRows(rows, Date.now());
 }
 
 export function statusesForFailure() {
