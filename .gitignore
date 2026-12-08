@@ -1,0 +1,6 @@
+.DS_Store
+.orca/
+node_modules/
+.env
+.env.*
+*.log

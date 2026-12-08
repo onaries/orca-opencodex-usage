@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "opencodex-usage",
+  "name": "OpenCodex Usage",
+  "version": "0.3.0",
+  "description": "Remaining quota for Codex, Claude, and two Antigravity Gemini accounts via OpenCodex over SSH.",
+  "execution": "trusted-worker",
+  "engines": { "orca": ">=1.4.248" },
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "codex",
+        "text": "Codex …",
+        "tooltip": "OpenCodex · Codex · 조회 중"
+      },
+      {
+        "id": "claude",
+        "text": "Claude …",
+        "tooltip": "OpenCodex · Claude · 조회 중"
+      },
+      {
+        "id": "antigravity-a",
+        "text": "Gemini A …",
+        "tooltip": "OpenCodex · Antigravity Gemini A · 조회 중"
+      },
+      {
+        "id": "antigravity-b",
+        "text": "Gemini B …",
+        "tooltip": "OpenCodex · Antigravity Gemini B · 조회 중"
+      }
+    ]
+  }
+}
